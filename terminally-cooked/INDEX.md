@@ -4,7 +4,7 @@ schema_version: 2
 title: "Terminally Cooked — Doc Tree"
 doc_type: index
 parent: null
-last_updated: 2026-11-01
+last_updated: 2026-12-11
 last_audit: 2026-08-19
 audit_status: needs-review
 domain: docs
@@ -24,7 +24,7 @@ This index is the entry point. Each section below owns one stage of the work and
 
 | Dimension | State |
 |---|---|
-| Code | `grade_session.py` + `harness_adapters.py`, scoring v0.6, 101 test functions |
+| Code | `grade_session.py`, `harness_adapters.py`, `session_records.py`, scoring v0.6, [tests](./test_grade_session.py) |
 | License | MIT |
 | Repo | `asheppard47/side-quests`, folder `terminally-cooked/` (renamed from `asheppard47/terminally-cooked` 2026-11-01; old URLs redirect) |
 | Catalog | 24 modifiers across 3 classes — [design/modifier-catalog.md](./docs/design/modifier-catalog.md) |

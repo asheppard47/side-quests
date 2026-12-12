@@ -3,8 +3,8 @@ version: "1.0.0"
 schema_version: 2
 title: "Architecture"
 doc_type: detail
-parent: docs/engineering/INDEX.md
-last_updated: 2026-11-01
+parent: terminally-cooked/docs/engineering/INDEX.md
+last_updated: 2026-12-11
 last_audit: 2026-08-19
 audit_status: needs-review
 domain: docs
@@ -15,7 +15,7 @@ triggers:
 ---
 # Architecture
 
-**A two-module pipeline — harness adapters normalize any supported CLI's session into one event stream; the grader consumes events through five separable stages: locate, analyze, judge, render, share.** Parsing knowledge lives entirely in `harness_adapters.py`; `grade_session.py` never touches a harness-specific field, which is what let three new harnesses land without changing a line of scoring.
+**A two-stage pipeline — harness adapters normalize any supported CLI's session into one event stream; the grader consumes events through five separable stages: locate, analyze, judge, render, share.** `session_records.py` reads JSON and JSONL objects. `harness_adapters.py` interprets harness-specific fields. `grade_session.py` scores the normalized events.
 
 ## Data flow
 
@@ -54,13 +54,13 @@ Final selection uses a candidate's first normalized event timestamp, falling bac
 | `find_session` | resolving a path or UUID prefix, or delegating to auto-pick | rendering a card |
 | `pick_juicy_session` | excluding the invoker by id, or heuristically (newest per harness and in this project) with a note saying so, then selecting from a capped shortlist | proving identity when no id is available |
 | `write_output` | refusing source-file, existing-file and symlink destinations without `--force`; publishing by exclusive hard-link create (fail closed where unsupported), or `os.replace` under `--force` | following a symlink destination; check-then-replace |
-| `harness_adapters._iter_jsonl` | streaming JSONL, skipping malformed lines and non-object records | interpreting semantics |
+| `session_records._iter_jsonl` | streaming JSONL, skipping malformed lines and non-object records | interpreting semantics |
 | `analyze` | one pass producing every observable — counts, streaks, doom-loop runs, cook chain, time windows, tokens, models, effort, compaction, transcript hash | any scoring judgment |
 | `pick_buffs` | the catalog: thresholds, classes, reason strings | arithmetic on the total |
 | `score_parts` | the formula, caps, exponents, floor | deciding which modifiers fired |
 | `render`, `render_html` | presentation, glyphs, layout | recomputing anything |
 | `card_fields`, `safe_meta`, `clean` | the only dynamic values a card, caption or filename may print, re-validated (id-shaped ids, `YYYY-MM-DD` dates, sanitized names, control characters stripped) | filtering content elsewhere |
-| `fingerprint` | recompute identity stamp: session-file hash, both modules' code hash, time zone | claiming authenticity |
+| `fingerprint` | recompute identity stamp: session-file hash, code hash of all three modules, time zone | claiming authenticity |
 
 The single `analyze` pass is deliberate: streaks, spirals, doom-loop runs and window occupancy are all sequence-dependent, and computing them in separate passes invites disagreement between them.
 
