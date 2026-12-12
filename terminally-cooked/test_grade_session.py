@@ -11,6 +11,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from grade_session import analyze, pick_buffs, score, render_html
+from grok_session_cases import (
+    test_grok_permission_rejection_interrupts_only_at_cancelled_turn_end,
+    test_grok_native_writes_count_as_edits,
+    test_grok_output_lookup_is_a_read_without_delegation,
+    test_grok_card_reads_session_effort_once_without_inventing_turns,
+    test_grok_recompute_stamp_covers_summary_effort,
+)
 
 TS = "2026-08-19T03:{m:02d}:00.000Z"  # 03:xx UTC — hour depends on local tz; night test overrides
 
@@ -721,6 +728,11 @@ def test_cli_smoke():
     assert "TERMINALLY COOKED" in out.stdout
 
 
+def _local_noon(now):
+    # The picker buckets candidates by local date, which can differ from the UTC date.
+    return now.astimezone().replace(hour=12, minute=0, second=0, microsecond=0)
+
+
 def _grok_sess(home, sid, n_green, start, minutes, mtime):
     """Tiny Grok session dir. start is timezone-aware; mtime is epoch seconds."""
     import os
@@ -751,7 +763,7 @@ def test_pick_skips_live_even_when_live_is_juicier():
     from grade_session import pick_juicy_session
     home = Path(tempfile.mkdtemp())
     now = datetime.now(timezone.utc)
-    today = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    today = _local_noon(now)
     live = _grok_sess(home, "11fe0000-0000-7000-8000-000000000001",
                       n_green=80, start=today, minutes=40, mtime=now.timestamp())
     alt = _grok_sess(home, "a1700000-0000-7000-8000-000000000002",
@@ -767,7 +779,7 @@ def test_pick_falls_back_when_today_is_only_live():
     from grade_session import pick_juicy_session
     home = Path(tempfile.mkdtemp())
     now = datetime.now(timezone.utc)
-    today = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    today = _local_noon(now)
     last_week = today - timedelta(days=6)
     live = _grok_sess(home, "11fe0000-0000-7000-8000-000000000001",
                       n_green=3, start=today, minutes=5, mtime=now.timestamp())
@@ -783,7 +795,7 @@ def test_pick_prefers_longer_session_over_one_minute_blitz():
     from grade_session import pick_juicy_session
     home = Path(tempfile.mkdtemp())
     now = datetime.now(timezone.utc)
-    today = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    today = _local_noon(now)
     live = _grok_sess(home, "11fe0000-0000-7000-8000-000000000001",
                       n_green=2, start=today, minutes=2, mtime=now.timestamp())
     blitz = _grok_sess(home, "b1172000-0000-7000-8000-000000000004",
@@ -820,7 +832,7 @@ def test_pick_rejects_high_volume_one_minute_blitz():
     from grade_session import pick_juicy_session
     home = Path(tempfile.mkdtemp())
     now = datetime.now(timezone.utc)
-    today = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    today = _local_noon(now)
     live = _grok_sess(home, "11fe0000-0000-7000-8000-000000000001",
                       n_green=2, start=today, minutes=2, mtime=now.timestamp())
     blitz = _grok_sess(home, "b1172000-0000-7000-8000-00000000000c",
@@ -870,7 +882,7 @@ def test_pick_prefers_yesterdays_work_over_todays_probe():
     from grade_session import pick_juicy_session
     home = Path(tempfile.mkdtemp())
     now = datetime.now(timezone.utc)
-    today = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    today = _local_noon(now)
     live = _grok_sess(home, "11fe0000-0000-7000-8000-000000000001",
                       n_green=2, start=today, minutes=2, mtime=now.timestamp())
     probe = _grok_sess(home, "b10be000-0000-7000-8000-00000000000e",
@@ -907,7 +919,7 @@ def test_pick_skips_invoker_even_when_not_newest():
     from grade_session import pick_juicy_session
     home = Path(tempfile.mkdtemp())
     now = datetime.now(timezone.utc)
-    today = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    today = _local_noon(now)
     other = _grok_sess(home, "07e40000-0000-7000-8000-000000000006",
                        n_green=20, start=today, minutes=30, mtime=now.timestamp())
     invoker = _grok_sess(home, "1a40ce00-0000-7000-8000-000000000007",
@@ -1123,7 +1135,7 @@ def test_stale_same_cwd_claude_does_not_shield_live_session():
     cwd = Path("/Users/example/projects/stale")
     slug = gs.claude_project_slug(cwd)
     now = datetime.now(timezone.utc)
-    today = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    today = _local_noon(now)
     week = (now - timedelta(days=6)).date().isoformat()
     _claude_home_session(home, slug, "cccccccc-3333-4000-8000-000000000003", 5,
                          now.timestamp() - 6 * 86400, day=week)
@@ -1141,7 +1153,7 @@ def test_unknown_invoker_excludes_newest_per_harness():
     from datetime import timedelta
     home = Path(tempfile.mkdtemp())
     now = datetime.now(timezone.utc)
-    today = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    today = _local_noon(now)
     live = _grok_sess(home, "11fe0000-0000-7000-8000-000000000001",
                       n_green=80, start=today - timedelta(hours=1), minutes=40,
                       mtime=now.timestamp() - 600)
@@ -1505,7 +1517,7 @@ def test_code_hash_covers_adapters():
     import hashlib
     import harness_adapters
     h = hashlib.sha256()
-    for f in (GS_PATH, Path(harness_adapters.__file__)):
+    for f in (GS_PATH, Path(harness_adapters.__file__), GS_PATH.with_name("session_records.py")):
         b = Path(f).read_bytes()
         name = Path(f).name.encode()
         h.update(len(name).to_bytes(4, "big") + name + len(b).to_bytes(8, "big"))
@@ -1572,7 +1584,7 @@ def test_pick_cap_bounds_today_shortlist():
     from datetime import timedelta
     home = Path(tempfile.mkdtemp())
     now = datetime.now(timezone.utc)
-    today = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    today = _local_noon(now)
     for i in range(25):
         _grok_sess(home, f"{i:08x}-0000-7000-8000-000000000000", n_green=2,
                    start=today - timedelta(minutes=i), minutes=10, mtime=now.timestamp() - i)

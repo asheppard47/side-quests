@@ -3,10 +3,10 @@ version: "1.0.0"
 schema_version: 2
 title: "Research and Evidence"
 doc_type: index
-parent: INDEX.md
-last_updated: 2026-08-20
+parent: terminally-cooked/INDEX.md
+last_updated: 2026-12-11
 last_audit: 2026-08-19
-audit_status: current
+audit_status: needs-review
 domain: docs
 triggers:
   - "llm grader research"
@@ -20,6 +20,7 @@ triggers:
 | Doc | Answers |
 |---|---|
 | [review-ledgers.md](./review-ledgers.md) | What did external reviewers find, and what was accepted or rejected? |
+| [grok-cli-compatibility.md](./grok-cli-compatibility.md) | Grok CLI versions, session events and background command limits |
 
 ## Audience research
 

@@ -30,6 +30,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import harness_adapters
+import session_records
 from harness_adapters import (
     TOOL_CLASSES, detect_harness, identity_ids, iter_events, session_identity,
     session_label, list_sessions, session_mtime, session_bytes,
@@ -909,11 +910,12 @@ def render(s, buffs, final):
     return "\n".join(out)
 
 
-CODE_FILES = (Path(__file__).resolve(), Path(harness_adapters.__file__).resolve())
+CODE_FILES = (Path(__file__).resolve(), Path(harness_adapters.__file__).resolve(),
+              Path(session_records.__file__).resolve())
 
 
 def code_hash():
-    """Both modules decide the score: the adapters normalize, this file grades."""
+    """Cover the JSON readers, normalization and scoring in the recompute stamp."""
     h = hashlib.sha256()
     for f in CODE_FILES:
         body = f.read_bytes()

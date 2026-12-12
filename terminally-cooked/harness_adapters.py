@@ -33,6 +33,8 @@ import os
 import re
 from pathlib import Path
 
+from session_records import _iter_jsonl, read_json_object
+
 CLAUDE_INTERRUPT = "[Request interrupted"
 
 TOOL_CLASSES = ("shell", "read", "edit", "agent", "ask", "plan", "other")
@@ -64,8 +66,10 @@ KNOWN_TOOLS = {
     },
     "grok": {
         "run_terminal_command": "shell", "shell": "shell", "bash": "shell",
-        "read_file": "read", "edit_file": "edit", "write_file": "edit",
-        "create_file": "edit", "grep": "other", "list_dir": "other",
+        "read_file": "read", "get_command_or_subagent_output": "read",
+        "edit_file": "edit", "write_file": "edit", "create_file": "edit",
+        "write": "edit", "search_replace": "edit",
+        "grep": "other", "list_dir": "other",
         "search_tool": "other", "web_search": "other",
     },
     "gemini": {
@@ -116,18 +120,6 @@ def _id(v):
 
 def _tick(ts):
     return {"kind": "tick", "ts": ts}
-
-
-def _iter_jsonl(path):
-    """JSON objects only: malformed lines and non-object records are skipped."""
-    with open(path, encoding="utf-8-sig", errors="replace") as f:
-        for line in f:
-            try:
-                rec = json.loads(line)
-            except (json.JSONDecodeError, RecursionError):
-                continue
-            if isinstance(rec, dict):
-                yield rec
 
 
 def _text(content):
@@ -236,8 +228,7 @@ def transcript_ids(path, harness=None, limit=50):
     found = set()
     try:
         if harness == "grok":
-            info = _dict(_dict(json.loads((p / "summary.json").read_text(
-                encoding="utf-8", errors="replace"))).get("info"))
+            info = _dict(read_json_object(p / "summary.json").get("info"))
             found.add(_id(info.get("id")))
         elif harness == "codex":
             meta = _codex_meta(p)
@@ -269,12 +260,14 @@ def identity_ids(path):
 
 def session_identity(path, harness):
     """(session_id or None, files-to-hash). Grok hashes every file that feeds
-    the score: events.jsonl, updates.jsonl, and compaction_checkpoints/
-    entries (their presence awards Lost the Tapes)."""
+    the card, including summary.json for effort and compaction_checkpoints/
+    entries for Lost the Tapes."""
     p = Path(path)
     label = session_label(p)
     if harness == "grok":
         files = [p / n for n in ("events.jsonl", "updates.jsonl") if (p / n).exists()]
+        if _str(read_json_object(p / "summary.json").get("reasoning_effort")):
+            files.append(p / "summary.json")
         cc = p / "compaction_checkpoints"
         if cc.is_dir():
             files.extend(sorted(cc.iterdir()))
@@ -574,6 +567,9 @@ def _grok_updates(d):
 
 def _grok_events(path):
     d = Path(path)
+    effort = _str(read_json_object(d / "summary.json").get("reasoning_effort"))
+    if effort:
+        yield {"kind": "model", "model": None, "effort": effort, "ts": None}
     cmds, outputs, last_usage = _grok_updates(d)
     ev = d / "events.jsonl"
     if ev.exists():
@@ -589,7 +585,9 @@ def _grok_events(path):
                     yield {"kind": "model", "model": model, "effort": None, "ts": ts}
                 if rec.get("yolo_mode") is True:
                     yield {"kind": "permission", "mode": "bypass", "ts": ts}
-            elif rtype == "interjected":
+            elif rtype == "interjected" or (
+                    rtype == "turn_ended" and rec.get("outcome") == "cancelled"
+                    and rec.get("cancellation_category") == "permission_rejected"):
                 yield {"kind": "interrupt", "ts": ts}
             elif rtype == "tool_completed":
                 cid = rec.get("tool_call_id")

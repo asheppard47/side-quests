@@ -3,10 +3,10 @@ version: "1.0.0"
 schema_version: 2
 title: "Modifier Catalog"
 doc_type: detail
-parent: INDEX.md
-last_updated: 2026-11-01
+parent: terminally-cooked/docs/design/INDEX.md
+last_updated: 2026-12-11
 last_audit: 2026-08-19
-audit_status: current
+audit_status: needs-review
 domain: docs
 triggers:
   - "llm grader badges"
@@ -38,7 +38,7 @@ The streak group (first three rows) is mutually exclusive: only the strongest ap
 | Error Spiral | ≥4 consecutive errors | ×0.7 | ↺ |
 | Doom Loop | identical shell command failed ≥3 times; a successful shell command resets the run (intervening reads, edits and other non-shell tools do not — retrying after looking around is the joke) | ×0.7 | ↻ |
 | Backseat Driver | ≥3 human interruptions | ×0.8 | ‼ |
-| All Plan No Game | entered plan mode, zero `edit`-class tool calls (Claude Edit/MultiEdit/Write/NotebookEdit, Codex `apply_patch`, Gemini `write_file`/`replace`, Grok `edit_file`/`write_file`); edits made through shell or MCP tools are invisible to this trigger — known coarseness | ×0.8 | ☰ |
+| All Plan No Game | entered plan mode, zero [`edit`-class tool calls](./harness-adapters.md#canonical-tool-classes). Edits made through shell or MCP tools are invisible to this trigger — known coarseness | ×0.8 | ☰ |
 | Twenty Questions | agent asked the human ≥4 questions (`ask`-class calls: Claude AskUserQuestion, Codex `request_user_input`) | ×0.9 | ¿ |
 | Third Time's the Charm | exactly 3 consecutive errors followed by a successful result (the recovery is required) | ×0.9 | ☘ |
 | Overloaded | tool error matching overloaded / 529 | ×0.9 | ⏻ |

@@ -3,10 +3,10 @@ version: "1.0.0"
 schema_version: 2
 title: "Scoring Model (v0.6)"
 doc_type: detail
-parent: INDEX.md
-last_updated: 2026-11-01
+parent: terminally-cooked/docs/design/INDEX.md
+last_updated: 2026-12-11
 last_audit: 2026-08-19
-audit_status: current
+audit_status: needs-review
 domain: docs
 triggers:
   - "llm grader scoring"
@@ -83,4 +83,4 @@ Two rules inside the unit keep it honest: only **completed** 20-minute windows q
 
 ## Versioning and recomputation
 
-Every card stamps its scoring version and a recompute identifier: a SHA-256 prefix over every session file that feeds the score (for Grok: `events.jsonl`, `updates.jsonl` and the `compaction_checkpoints/` entries), a hash of both grading modules (`grade_session.py` and `harness_adapters.py`), and the time zone Night Shift used. Rerunning the official code on the same files with that zone (`--tz <stamped zone>`) must reproduce the score, which detects edited numbers and modified grading code. The default zone is the local UTC offset at the session's first timestamp, so a recompute in another zone needs `--tz`. It does **not** prove a transcript is genuine — a hand-authored transcript hashes just fine. Deterrence against that is economic: the score is explicitly worthless, and no ranking rewards forging it.
+Every card stamps its scoring version and a recompute identifier: a SHA-256 prefix over every session file that feeds the card (Grok includes `events.jsonl`, `updates.jsonl`, `compaction_checkpoints/` entries and `summary.json` when it supplies effort), a hash of `grade_session.py`, `harness_adapters.py` and `session_records.py`, and the time zone Night Shift used. Rerunning the official code on the same files with that zone (`--tz <stamped zone>`) must reproduce the score, which detects edited numbers and modified grading code. The default zone is the local UTC offset at the session's first timestamp, so a recompute in another zone needs `--tz`. It does **not** prove a transcript is genuine — a hand-authored transcript hashes just fine. Deterrence against that is economic: the score is explicitly worthless, and no ranking rewards forging it.

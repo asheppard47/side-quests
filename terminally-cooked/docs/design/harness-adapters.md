@@ -3,8 +3,8 @@ version: "1.0.0"
 schema_version: 2
 title: "Harness Adapters — Route-by-Harness Design"
 doc_type: detail
-parent: docs/design/INDEX.md
-last_updated: 2026-11-01
+parent: terminally-cooked/docs/design/INDEX.md
+last_updated: 2026-12-11
 last_audit: 2026-08-20
 audit_status: needs-review
 domain: docs
@@ -41,10 +41,10 @@ Detection is content-first (sniff the schema), path-second (the default roots ab
 | Observable | Codex CLI | Grok CLI | Gemini CLI |
 |---|---|---|---|
 | Tool calls + results | pair by `payload.call_id`; success is **tri-state** (derive from exit codes/status; else `null`) | `events.jsonl` `tool_started`/`tool_completed` with an explicit `outcome` enum (`success`/`error`/`permission_rejected`/…) | `tool_use` / `tool_result` records, error status on result |
-| Human turns | `event_msg.user_message` (dedupe against `response_item.message` role=user) | ACP `updates.jsonl` + `interjected` events | `type: "user"` records |
+| Human turns | `event_msg.user_message` (dedupe against `response_item.message` role=user) | `turn_started` for turns, `interjected` and permission-rejected cancellations for interruptions | `type: "user"` records |
 | Timestamps | top-level `timestamp` on every record | `ts` RFC3339 in `events.jsonl` | top-level `timestamp` |
 | Session unit + ID | one rollout file; `session_meta.payload.session_id` (validate against filename UUID) | one directory; UUIDv7 dir name = `session_id` | one file; `session_id` in the metadata line |
-| Model + effort | **per-turn** `turn_context.payload.model` and `.effort` — richer than Claude Code | `turn_started.model_id`; effort NOT FOUND | model in metadata; effort UNVERIFIED |
+| Model + effort | **per-turn** `turn_context.payload.model` and `.effort` — richer than Claude Code | `turn_started.model_id` and session-wide `summary.json` field `reasoning_effort` | model in metadata; effort UNVERIFIED |
 | Tokens | `event_msg.token_count` → `last_token_usage` (incl. cached + reasoning tokens) | `turn_completed.usage` (`inputTokens`, `cachedReadTokens`, `reasoningTokens`, `costUsdTicks`) | `message_update` / result frames |
 | Permission / YOLO | `turn_context.payload.approval_policy` + `sandbox_policy` — YOLO only from the explicit dangerous combination, never `approval=never` alone | **first-class**: `turn_started.yolo_mode` boolean, `yolo_toggled`, `permission_resolved` decisions | global settings; per-turn UNVERIFIED |
 | Compaction | top-level `compacted` record | `compaction_checkpoints/` dir | UNVERIFIED |
@@ -70,8 +70,8 @@ Adapters never pass a raw tool name on. Each `tool_call` event carries a display
 | Class | Claude Code | Codex | Grok | Gemini CLI |
 |---|---|---|---|---|
 | `shell` | Bash | shell, shell_command, exec_command, local_shell, exec | run_terminal_command, shell, bash | run_shell_command |
-| `read` | Read, NotebookRead | — (reads go through the shell) | read_file | read_file, read_many_files |
-| `edit` | Edit, MultiEdit, Write, NotebookEdit | apply_patch | edit_file, write_file, create_file | write_file, replace, edit |
+| `read` | Read, NotebookRead | — (reads go through the shell) | read_file, get_command_or_subagent_output | read_file, read_many_files |
+| `edit` | Edit, MultiEdit, Write, NotebookEdit | apply_patch | edit_file, write_file, create_file, write, search_replace | write_file, replace, edit |
 | `agent` | Agent, Task | spawn_agent | — | — |
 | `ask` | AskUserQuestion | request_user_input(_async) | — | — |
 | `plan` | ExitPlanMode, EnterPlanMode, TodoWrite | update_plan | — | write_todos |
@@ -107,4 +107,4 @@ Identity is separate from that display label. Invoker checks compare the live se
 
 **Implemented 2026-08-20** in `harness_adapters.py` (all four adapters + detection), with `analyze()` refactored into a harness-agnostic event consumer. Every schema was re-verified against real local session stores before coding, which corrected two advisory claims: Codex compaction is a top-level `compacted` record (not only `event_msg.context_compacted`), and Gemini files begin with a `sessionId/projectHash/kind` header followed by full-record lines interleaved with `$set` patches (not a `session_metadata` typed record). Gemini message records repeat with the same id as tool calls progress, so the adapter dedupes tool calls by call id and counts each message's model and tokens once. Cross-harness smoke: real Codex, Grok, Gemini and Claude Code sessions all grade; Codex sessions surface tri-state unknowns on the card (`?N unknown`); the adapter name is stamped in the card's provenance line per ruling D12.
 
-Known simplifications, on purpose: the Grok adapter reads `events.jsonl` + `updates.jsonl` (and the presence of `compaction_checkpoints/`), not `chat_history.jsonl`, and emits a human turn per `turn_started`. Command and output text for Doom Loop and test tallies come from `updates.jsonl` when present. Usage is the last `turn_completed` snapshot (`inputTokens` already includes cache — same Codex lesson). The Grok recompute stamp frames each file's relative name and length before its bytes and covers the checkpoint entries. The Gemini adapter treats statuses outside its map as unknown. Auto-pick behavior, candidate limits, invoker uncertainty, and the Codex archive omission are owned by [engineering/architecture.md](../engineering/architecture.md#auto-pick-selection-and-limits). Full advisory transcripts were session-scratchpad artifacts; this doc is the durable format record.
+The [Grok CLI compatibility table](../research/grok-cli-compatibility.md) maps native session files to events and records the limit on background commands. Command and output text for Doom Loop and test tallies come from `updates.jsonl` when present. Usage is the last `turn_completed` snapshot (`inputTokens` already includes cache — same Codex lesson). The Grok recompute stamp frames each file's relative name and length before its bytes and covers the checkpoint entries. The Gemini adapter treats statuses outside its map as unknown. Auto-pick behavior, candidate limits, invoker uncertainty, and the Codex archive omission are owned by [engineering/architecture.md](../engineering/architecture.md#auto-pick-selection-and-limits). Full advisory transcripts were session-scratchpad artifacts; this doc is the durable format record.
